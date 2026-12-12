@@ -1,0 +1,48 @@
+rules:
+  - id: secret-in-log
+    languages: [java]
+    severity: ERROR
+    message: 密碼／密鑰類變數進了 log（ASVS V7.1.1）
+    patterns:
+      - pattern-either:
+          - pattern: $LOG.$M(..., $X, ...)
+          - pattern: $LOG.$M(..., "..." + $X, ...)
+      - metavariable-regex:
+          metavariable: $M
+          regex: ^(trace|debug|info|warn|error)$
+      - metavariable-regex:
+          metavariable: $X
+          regex: (?i).*(password|passwd|secret|token|credential).*
+      - metavariable-regex:
+          metavariable: $LOG
+          regex: (?i).*(log|logger)$
+  - id: sql-string-concat
+    languages: [java]
+    severity: ERROR
+    message: SQL 用字串串接，請改參數化（ASVS V5.3.4）
+    patterns:
+      - pattern-either:
+          - pattern: (org.springframework.jdbc.core.JdbcTemplate $J).$M("..." + $X, ...)
+          - pattern: (jakarta.persistence.EntityManager $E).createNativeQuery("..." + $X, ...)
+          - pattern: (jakarta.persistence.EntityManager $E).createQuery("..." + $X, ...)
+      # literals and UPPER_CASE constants are fine; variables and calls are not
+      - metavariable-regex:
+          metavariable: $X
+          regex: ^[a-z]
+  - id: csrf-disabled
+    languages: [java]
+    severity: ERROR
+    message: 關掉了 CSRF 防護（ASVS V4.2.2）；表單 POST 一律保留 CSRF
+    pattern-either:
+      - pattern: $H.csrf($C -> $C.disable())
+      - pattern: $H.csrf(AbstractHttpConfigurer::disable)
+      - pattern: $H.csrf().disable()
+  - id: secret-into-model
+    languages: [java]
+    severity: ERROR
+    message: 把密碼類欄位放進頁面 model（可能回顯到 HTML，ASVS V7.1.1／V8）
+    patterns:
+      - pattern: $MODEL.addAttribute($NAME, $X)
+      - metavariable-regex:
+          metavariable: $NAME
+          regex: (?i)"[^"]*(password|passwd|secret)[^"]*"

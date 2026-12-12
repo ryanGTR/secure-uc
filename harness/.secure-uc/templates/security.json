@@ -1,0 +1,20 @@
+{
+  "uc": "<uc>",
+  "status": "draft",
+  "requirements": [
+    {
+      "id": "<PREFIX>-S01",
+      "asvs": "V0.0.0",
+      "threat": "STRIDE 哪一列（例如 E-1）",
+      "requirement": "一句話、可測：誰做了什麼要被擋／要發生什麼",
+      "negativeTest": "壞人怎麼操作、預期系統怎麼回應（狀態碼／資料不變）"
+    }
+  ],
+  "acceptedRisks": [
+    {
+      "asvs": "V0.0.0",
+      "why": "為什麼這次不做",
+      "decidedBy": "人填"
+    }
+  ]
+}

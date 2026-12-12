@@ -1,0 +1,20 @@
+# secure-uc law list — AI may read these paths but not change them.
+# "core" lines can only be changed by a human outside Claude Code.
+# "law"  lines can be changed by the AI only while a human has opened a
+#        law window (`! .secure-uc/law open`), and every change is logged.
+# Paths are prefixes relative to the repo root.
+
+core .claude/
+core .secure-uc/
+core CLAUDE.md
+
+# --- 以下是範例：換成你專案的實際路徑 ---
+law  .dev/specs/
+law  .dev/threats/
+law  .dev/requirement/
+law  src/test/java/com/example/security/
+law  src/test/java/com/example/support/
+law  tools/spec-check/
+law  pom.xml
+law  spotbugs-exclude.xml
+law  defaults.md

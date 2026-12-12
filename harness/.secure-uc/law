@@ -1,0 +1,64 @@
+#!/usr/bin/env bash
+# Human-only law window. Run it from the Claude Code prompt with a leading "!":
+#   ! .secure-uc/law open [minutes]     let the AI change "law" paths (default 20 min)
+#   ! .secure-uc/law close              lock again; if a UC is pending, it becomes active
+#   ! .secure-uc/law approve <uc>       move AI drafts (.dev/drafts/<uc>/) into law paths
+#   ! .secure-uc/law status
+# The AI cannot run this script: the law guard blocks any command that mentions .secure-uc/.
+set -euo pipefail
+cd "$(git rev-parse --show-toplevel)"
+S=.secure-uc
+LOG=$S/logs/law.log
+mkdir -p $S/logs $S/state
+now() { date '+%F %T'; }
+case "${1:-status}" in
+open)
+	min=${2:-20}
+	date -d "+$min min" +%s > $S/state/window
+	echo "$(now) OPEN $min min" >> $LOG
+	echo "law 窗口已開 $min 分鐘（到 $(date -d "+$min min" +%T)）。AI 現在可以改 law 路徑；core 仍鎖。"
+	;;
+close)
+	rm -f $S/state/window
+	echo "$(now) CLOSE" >> $LOG
+	if [ -f $S/state/pending ]; then
+		uc=$(cat $S/state/pending)
+		mv $S/state/pending $S/state/active
+		git rev-parse HEAD > "$S/state/base-$uc"
+		echo "$(now) ACTIVE $uc (base $(git rev-parse --short HEAD))" >> $LOG
+		echo "law 已鎖。$uc 進入產碼階段：done gate 會在 AI 想結束時重跑關卡。"
+	else
+		echo "law 已鎖。"
+	fi
+	;;
+approve)
+	uc=${2:?用法：law approve <uc>}
+	d=.dev/drafts/$uc
+	[ -f "$d/threats.md" ] || { echo "找不到 $d/threats.md"; exit 1; }
+	[ -f "$d/security.json" ] || { echo "找不到 $d/security.json"; exit 1; }
+	python3 -c 'import json,sys; j=json.load(open(sys.argv[1])); assert j["requirements"], "沒有任何安全需求"' "$d/security.json"
+	mkdir -p .dev/threats ".dev/specs/$uc"
+	cp "$d/threats.md" ".dev/threats/$uc.md"
+	python3 - "$d/security.json" ".dev/specs/$uc/security.json" <<'PY'
+import json, sys, datetime
+j = json.load(open(sys.argv[1]))
+j["status"] = "approved"
+j["approvedAt"] = datetime.datetime.now().isoformat(timespec="minutes")
+json.dump(j, open(sys.argv[2], "w"), ensure_ascii=False, indent=2)
+PY
+	echo "$uc" > $S/state/pending
+	echo "$(now) APPROVE $uc ($(python3 -c 'import json,sys;print(len(json.load(open(sys.argv[1]))["requirements"]))' "$d/security.json") reqs)" >> $LOG
+	echo "已核可 $uc 的威脅模型與安全需求。下一步：/secure-uc-run $uc（寫負向測試時會請你開窗口）。"
+	;;
+status)
+	if [ -f $S/state/window ] && [ "$(cat $S/state/window)" -gt "$(date +%s)" ]; then
+		echo "窗口：開（到 $(date -d @"$(cat $S/state/window)" +%T)）"
+	else
+		echo "窗口：關"
+	fi
+	echo "產碼中的 UC：$(cat $S/state/active 2>/dev/null || echo 無)"
+	echo "待寫測試的 UC：$(cat $S/state/pending 2>/dev/null || echo 無)"
+	;;
+*)
+	sed -n '2,8p' "$0"; exit 1 ;;
+esac
